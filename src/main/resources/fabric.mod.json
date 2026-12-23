@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "underworld",
+  "version": "0.1.0",
+  "name": "Underworld: A Guy's Business",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.underworld.mod.UnderworldMod"],
+    "client": ["com.underworld.mod.client.UnderworldClient"]
+  },
+  "depends": { "fabricloader": ">=0.15", "minecraft": "1.20.1", "java": ">=17", "fabric-api": "*" }
+}
