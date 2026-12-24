@@ -1,7 +1,7 @@
 plugins { id 'fabric-loom' version '1.10-SNAPSHOT' }
 
 group = 'com.underworld'
-version = '0.1.0'
+version = '0.1.1'
 
 dependencies {
     minecraft 'com.mojang:minecraft:1.20.1'
@@ -14,3 +14,14 @@ dependencies {
 sourceSets { main { java { srcDir 'core/src' } } }
 
 tasks.withType(JavaCompile).configureEach { options.release = 17 }
+
+// Simulation tests run as part of every build when core/test is present.
+sourceSets { coreTest { java { srcDir 'core/test' }
+    compileClasspath += sourceSets.main.output
+    runtimeClasspath += output + compileClasspath } }
+tasks.register('coreTest', JavaExec) {
+    onlyIf { file('core/test/CoreTests.java').exists() }
+    classpath = sourceSets.coreTest.runtimeClasspath
+    mainClass = 'CoreTests'
+}
+check.dependsOn 'coreTest'

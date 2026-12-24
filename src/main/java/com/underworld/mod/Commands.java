@@ -27,7 +27,8 @@ final class Commands {
 
     static void register(CommandDispatcher<ServerCommandSource> d) {
         d.register(literal("uw")
-            .then(literal("start").executes(Commands::start))
+            .then(literal("start").requires(s -> s.hasPermissionLevel(2)).executes(c -> start(c, false))
+                .then(literal("confirm").executes(c -> start(c, true))))
             .then(simple("status", (c, s, lot) -> String.format(Locale.ROOT,
                 "Day %d %02d:%02d | cash %d | reputation %.0f | clean %d | orders %d | suspicion %.0f",
                 s.day() + 1, s.minuteOfDay() / 60, s.minuteOfDay() % 60, s.shop.cash, s.shop.reputation,
@@ -47,7 +48,7 @@ final class Commands {
                 return n.name + " | " + n.job + " | " + n.activity + " | " + n.mood + " | " + r.level() + known;
             }))
             .then(withPerson("hire", (c, s, lot) -> s.hire(person(c)) ? "Hired." : "They can't be hired."))
-            .then(withPerson("raise", (c, s, lot) -> { s.giveRaise(person(c)); return "Done."; }))
+            .then(withPerson("raise", (c, s, lot) -> s.giveRaise(person(c)) ? "Raise given." : "That person does not work for you."))
             .then(literal("restock").then(argument("pizza", StringArgumentType.word())
                 .then(argument("amount", IntegerArgumentType.integer(1, 64)).executes(c -> run(c, (x, s, lot) ->
                     s.shop.restock(pizza(x), IntegerArgumentType.getInteger(x, "amount"))
@@ -66,7 +67,7 @@ final class Commands {
                 if (!inShop(s, lot)) return "You need to be in the pizza shop.";
                 if (s.shop.orders.stream().noneMatch(o -> o.state == Shop.State.WAITING)) return "No orders waiting.";
                 s.cook(2, 100);
-                return "Pizza served.";
+                return "The pizza is ready.";
             }))
             .then(simple("clean", (c, s, lot) -> {
                 if (!inShop(s, lot)) return "You need to be in the pizza shop.";
@@ -78,11 +79,15 @@ final class Commands {
             .then(simple("deliver", (c, s, lot) -> s.underground.deliver(s, lot))));
     }
 
-    private static int start(CommandContext<ServerCommandSource> c) throws CommandSyntaxException {
+    private static int start(CommandContext<ServerCommandSource> c, boolean overwrite) throws CommandSyntaxException {
         ServerPlayerEntity player = c.getSource().getPlayerOrThrow();
         SimState state = SimState.get(c.getSource().getServer());
         if (state.sim != null) return say(c, "This world already has a city.");
-        UnderworldMod.start(player, state);
+        if (state.unreadable != null)
+            return say(c, "This world has a city save that could not be read. Nothing was changed; see latest.log.");
+        if (!UnderworldMod.start(player, state, overwrite))
+            return say(c, "The area around 0,0 is not bare flat grass. Use a new Superflat world, "
+                + "or /uw start confirm to overwrite whatever is there.");
         return say(c, "Welcome to Underworld City. The pizza shop is in front of you.");
     }
 

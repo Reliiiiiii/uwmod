@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "underworld",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "name": "Underworld: A Guy's Business",
   "environment": "*",
   "entrypoints": {

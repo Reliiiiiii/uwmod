@@ -10,6 +10,9 @@ import net.fabricmc.fabric.api.object.builder.v1.entity.FabricEntityTypeBuilder;
 import net.minecraft.entity.EntityDimensions;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.SpawnGroup;
+import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.block.Blocks;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
@@ -29,14 +32,15 @@ public class UnderworldMod implements ModInitializer {
 
     public static final EntityType<NpcEntity> NPC = FabricEntityTypeBuilder
         .<NpcEntity>create(SpawnGroup.MISC, NpcEntity::new)
-        .dimensions(EntityDimensions.fixed(0.6f, 1.95f)).build();
+        .dimensions(EntityDimensions.fixed(0.6f, 1.95f)).disableSummon().build();
 
     private final Map<Integer, NpcEntity> bodies = new HashMap<>();
 
     @Override
     public void onInitialize() {
         Registry.register(Registries.ENTITY_TYPE, new Identifier("underworld", "npc"), NPC);
-        FabricDefaultAttributeRegistry.register(NPC, MobEntity.createMobAttributes());
+        FabricDefaultAttributeRegistry.register(NPC, MobEntity.createMobAttributes()
+            .add(EntityAttributes.GENERIC_FOLLOW_RANGE, 48)); // default 16 is too short for street routes
         CommandRegistrationCallback.EVENT.register((dispatcher, access, env) -> Commands.register(dispatcher));
         ServerTickEvents.END_SERVER_TICK.register(this::tick);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> bodies.clear());
@@ -66,7 +70,7 @@ public class UnderworldMod implements ModInitializer {
         for (Npc n : sim.npcs) {
             CityPlan.Node node = sim.city.nodes.get(n.node);
             // Spread people out so a crowd does not share one block.
-            double x = node.x() + (n.id % 5) - 2 + 0.5, z = node.z() + (n.id / 5 % 3) - 1 + 0.5;
+            double x = node.x() + (n.id % 5) - 2 + 0.5, z = node.z() + (n.id / 5 % 3) + 0.5; // never north of a door: that is the wall
             double y = state.originY + 1;
             boolean indoorsAsleep = n.activity == Types.Activity.SLEEP && n.node == n.destination;
             ServerPlayerEntity player = world.getPlayers().isEmpty() ? null : world.getPlayers().get(0);
@@ -93,9 +97,24 @@ public class UnderworldMod implements ModInitializer {
         }
     }
 
-    static void start(ServerPlayerEntity player, SimState state) {
+    /** True only if the whole building area is untouched superflat grass at one height. */
+    private static boolean isBareGround(ServerWorld world, int y) {
+        BlockPos.Mutable pos = new BlockPos.Mutable();
+        for (int x = -4; x <= CityPlan.COLS * CityPlan.CELL + 4; x++)
+            for (int z = -4; z <= CityPlan.ROWS * CityPlan.CELL + 4; z++) {
+                world.getChunk(x >> 4, z >> 4);
+                if (world.getTopY(Heightmap.Type.WORLD_SURFACE, x, z) - 1 != y
+                    || !world.getBlockState(pos.set(x, y, z)).isOf(Blocks.GRASS_BLOCK)) return false;
+            }
+        return true;
+    }
+
+    static boolean start(ServerPlayerEntity player, SimState state, boolean overwrite) {
         ServerWorld world = player.getServer().getOverworld();
-        state.originY = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, 0, 0) - 1;
+        world.getChunk(0, 0); // heights of unloaded chunks read as the bottom of the world
+        int y = world.getTopY(Heightmap.Type.WORLD_SURFACE, 0, 0) - 1;
+        if (!overwrite && !isBareGround(world, y)) return false;
+        state.originY = y;
         state.sim = Simulation.create(world.getSeed(), 30);
         CityBuilder.build(world, state.sim.city, state.originY);
         world.setTimeOfDay(0); // tick 0 is 06:00, matching the new simulation
@@ -104,5 +123,6 @@ public class UnderworldMod implements ModInitializer {
         CityPlan.Node door = state.sim.city.nodes.get(state.sim.door(state.sim.city.first(CityPlan.Kind.PIZZA).id()));
         player.teleport(world, door.x() + 0.5, state.originY + 1, door.z() + 0.5, 180, 0);
         state.markDirty();
+        return true;
     }
 }

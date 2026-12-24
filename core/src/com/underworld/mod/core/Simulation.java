@@ -305,13 +305,14 @@ public final class Simulation {
         return true;
     }
 
-    public void giveRaise(int id) {
+    public boolean giveRaise(int id) {
         Shop.Staff s = shop.staffFor(id);
-        if (s == null) return;
+        if (s == null) return false;
         s.wage += 10;
         s.raiseRequested = false;
         s.unhappyDays = 0;
         npc(id).happiness = Npc.clamp(npc(id).happiness + 20);
+        return true;
     }
 
     private void endOfDay() {

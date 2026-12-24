@@ -1,15 +1,24 @@
-# Underworld: A Guy's Business (0.1.0, early build)
+# Underworld: A Guy's Business (0.1.1, early build)
 
 Minecraft 1.20.1, Fabric, Java 17 target.
 
 ## State
-- `core/`: simulation in plain Java. Compiled with `--release 17`; 16 checks in `core/test/CoreTests.java` pass.
-- `src/`: Fabric layer. **Never compiled or run.** Expect compile errors on first build.
+- `core/`: simulation in plain Java. Compiled with `--release 17`; 18 checks in `core/test/CoreTests.java` pass.
+- `src/`: Fabric layer. 0.1.0 compiled on GitHub Actions; the 0.1.1 changes are not yet compiled. Nothing is verified in game.
 
 ## Build
     ./gradlew build        # needs internet; jar appears in build/libs
 Put the jar and Fabric API in `mods`. Create a **Superflat, creative or cheats-on** world, then `/uw start`.
-`/uw start` overwrites the area from x=-4,z=-4 to x=164,z=132. Use a fresh world.
+`/uw start` needs cheats and only builds on bare superflat grass (x=-4..164, z=-4..132).
+`/uw start confirm` overwrites whatever is there.
+
+## In-game checklist (0.1.1)
+1. Game reaches the title screen with Fabric API installed.
+2. New Superflat world, cheats on, `/uw start`: city appears, you stand outside the pizza shop.
+3. Residents are visible and walk; `/uw status` time advances.
+4. Right-click a resident: a line of dialogue appears.
+5. Save and quit, reload: same residents, no duplicates, same cash.
+6. On a normal world, `/uw start` refuses and changes nothing.
 
 ## Test the core only
     cd core && javac --release 17 -d /tmp/uw $(find src test -name '*.java') && java -cp /tmp/uw CoreTests

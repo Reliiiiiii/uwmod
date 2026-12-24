@@ -56,6 +56,13 @@ public class CoreTests {
         run(copy, 3000);
         check(Arrays.equals(SaveCodec.save(b), SaveCodec.save(copy)), "reloaded world evolves identically");
 
+        check(!b.giveRaise(30) && b.giveRaise(1), "raises only go to employees");
+        byte[] whole = SaveCodec.save(b);
+        boolean rejected = false;
+        try { SaveCodec.load(Arrays.copyOf(whole, whole.length / 2)); }
+        catch (RuntimeException e) { rejected = true; }
+        check(rejected, "a truncated save is rejected, not half loaded");
+
         // Blocked street: walkers take another way.
         List<Integer> route = c.path(0, c.first(Kind.WAREHOUSE).door(), Set.of());
         Set<Long> blocked = Set.of(CityPlan.edgeKey(0, route.get(0)));
